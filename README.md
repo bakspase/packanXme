@@ -1,6 +1,6 @@
 packanXme
 
-made by bakspace (thats me)
+made by bakspase (thats me)
 
 so this is game where u open packs and get anime characters. its all in one html file, very simple to run
 
@@ -27,3 +27,5 @@ money in game is fake, u cant cash out and nothing is for sale for real money
 the code is MIT license (see LICENSE file). so u can use and change the code, just keep my name and license text in it
 MIT is ONLY for my code. it dont give u any rights to the characters or art
 if u own something here and want it gone, open an issue on github and i will sort it
+
+made by bakspase and also some claude
