@@ -243,6 +243,13 @@ h2{font:400 20px 'Dela Gothic One',sans-serif;text-shadow:0 2px 4px #000;margin-
 [data-button=goldB] #open.big{background:linear-gradient(115deg,#b8860b,#ffe9a0,#b8860b);color:#2b1a00}
 [data-button=holoB] #open.big{background:linear-gradient(115deg,#6ff,#f9f,#ff9,#6ff);background-size:250%;color:#17110b;animation:shine 4s linear infinite}
 .times{position:absolute;top:40px;right:12px;z-index:3;font:700 12px Outfit,sans-serif;padding:3px 8px;border-radius:99px;background:#000c;color:#fff;pointer-events:none}
+.cond{position:absolute;top:40px;left:12px;z-index:3;font:700 11px Outfit,sans-serif;padding:3px 8px;border-radius:99px;background:#000c;color:#fff;pointer-events:none}
+.auto{display:flex;flex-direction:column;gap:12px;max-width:460px;margin:0 auto;padding:18px;background:#17110ee6;border-radius:16px;font:600 14px Outfit,sans-serif}
+.auto label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.auto input[type=number],.auto input[type=text]{width:50%;padding:8px;border-radius:8px;border:0}
+.rars{display:flex;flex-wrap:wrap;gap:10px}
+.rars label{gap:4px}
+#go{font:700 16px Outfit,sans-serif;border:0;border-radius:99px;padding:13px;cursor:pointer;background:var(--accent);color:#1b1208}
 </style>
 </head>
 <body>
@@ -255,7 +262,7 @@ h2{font:400 20px 'Dela Gothic One',sans-serif;text-shadow:0 2px 4px #000;margin-
 <linearGradient id="navy" x2="1" y2="1"><stop stop-color="#2d418f"/><stop offset="1" stop-color="#0d1440"/></linearGradient>
 </defs></svg>
 <header><h1>packanXme</h1><p>Rip, keep and collect anime characters</p></header>
-<nav><button id="openTab" aria-label="Packs" title="Packs"></button><button id="binderTab" aria-label="My binder" title="My binder"></button><button id="trashTab" aria-label="Recently deleted" title="Recently deleted"></button><button id="marketTab" aria-label="Market" title="Market"></button><button id="shopTab" aria-label="Shop" title="Shop"></button><button id="setTab" aria-label="Settings" title="Settings"></button></nav><div id="wallet"></div>
+<nav><button id="openTab" aria-label="Packs" title="Packs"></button><button id="binderTab" aria-label="My binder" title="My binder"></button><button id="trashTab" aria-label="Recently deleted" title="Recently deleted"></button><button id="autoTab" aria-label="Auto roll" title="Auto roll"></button><button id="marketTab" aria-label="Market" title="Market"></button><button id="shopTab" aria-label="Shop" title="Shop"></button><button id="setTab" aria-label="Settings" title="Settings"></button></nav><div id="wallet"></div>
 <p id="msg" role="status"></p>
 <main id="stage"></main>
 <script>
@@ -373,6 +380,7 @@ async function fetchPack(){
     const i=cards.reduce((best,c,j)=>prob(c)<prob(cards[best])?j:best,0);
     cards.push(...cards.splice(i,1));
   }
+  cards.forEach(grade);
   if(cards.length)uncounted.set(cards[0],[...cards]);
   return cards;
 }
@@ -385,7 +393,7 @@ function cardEl(c,faceUp){
   b.className='slot '+c.muts.join(' ')+(faceUp?' flip':'');
   b.setAttribute('aria-label',faceUp?`${c.name}, ${c.rarity}`:'Flip card');
   b.innerHTML=`<div class="card"><div class="face back">${BACK}</div><div class="face front">${frontSVG(c)}
-    <div class="art" style="background-image:url('${esc(c.img)}')"></div>${labelSVG(c)}${c.muts.length?'<div class="fx"></div>':''}${times>1?`<span class="times">Packed ×${times}</span>`:''}</div></div>`;
+    <div class="art" style="background-image:url('${esc(c.img)}')"></div>${labelSVG(c)}${c.muts.length?'<div class="fx"></div>':''}<span class="cond">${cond(c)[0]}</span>${times>1?`<span class="times">Packed ×${times}</span>`:''}</div></div>`;
   b.onclick=()=>{b.classList.add('flip');b.setAttribute('aria-label',`${c.name}, ${c.rarity}`)};
   b.onpointermove=e=>{const r=b.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     b.style.setProperty('--x',(0.5-y)*16+'deg');b.style.setProperty('--p',x*100+'%')};
@@ -419,12 +427,20 @@ function prob(c){
   return p;
 }
 const oneOf=c=>Math.round(1/prob(c)).toLocaleString();
+// condition: name, value multiplier, chance
+const CONDS=[['Gem Mint',1.5,.05],['Mint',1.15,.25],['Near Mint',1,.5],['Lightly Played',.8,.15],['Damaged',.5,.05]];
+const cond=c=>CONDS[c.cond]||CONDS[2];
+const grade=c=>{let r=Math.random();const i=CONDS.findIndex(x=>(r-=x[2])<0);c.cond=i<0?2:i;return c};
+// demand moves every 5 minutes, from 0.8x to 1.2x
+const demand=c=>{const x=Math.sin(c.id*12.9898+Math.floor(Date.now()/3e5)*78.233)*43758.5453;return .8+(x-Math.floor(x))*.4};
+const SELL_FEE=.1;
+const sellValue=c=>Math.round(price(c)*demand(c)*(1-SELL_FEE)*100)/100;
 // in-game card value
 function price(c){
   let v={Common:.15,Uncommon:.6,Rare:3,Epic:14,Legendary:75,Mythic:250,Divine:600,Celestial:1500,Secret:4000,Eternal:15000}[c.rarity];
   v*=[1,1.3,1.9,3.2,6.5,18][(c.stars||1)-1]*(1+c.fav/40000)*(.85+(c.id*9301%1000)/3333);
   c.muts.forEach(m=>v*={Shiny:2,Holo:2.5,Gold:5,Negative:6,Rainbow:10,Galaxy:25}[m]);
-  return Math.round(v*75)/100;
+  return Math.round(v*75*cond(c)[1])/100;
 }
 const money=v=>v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e4?'$'+Math.round(v/1e3)+'k':'$'+v.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 function labelSVG(c){
@@ -452,13 +468,13 @@ try{trash=JSON.parse(localStorage.getItem('trash'))||[]}catch(e){}
 let wallet=0;
 try{wallet=+localStorage.getItem('wallet')||0}catch(e){}
 function pay(v){wallet=Math.round((wallet+v)*100)/100;store('wallet',wallet);$('#wallet').textContent='Wallet: '+money(wallet)}
-const NO_SALE=.55; // chance nobody buys it
+const NO_SALE=.25; // chance nobody buys it
 const bin=(...cards)=>{
   let got=0,n=0;
   cards.forEach(c=>{
     // a card that failed once stays unsellable, so reclaiming it gives no second try
     if(!c.noSale&&Math.random()<NO_SALE)c.noSale=true;
-    c.sold=c.noSale?0:price(c);
+    c.sold=c.noSale?0:sellValue(c);
     if(c.sold){got+=c.sold;n++}
   });
   pay(got);
@@ -519,7 +535,7 @@ function reveal(cards,i,kept=[]){
   const c=cards[i],mine=view;
   countPack(c);
   const owned=saved.filter(s=>s.id===c.id).length;
-  msg.textContent=`Card ${i+1} of ${cards.length}, ${owned?`you have ${owned} already`:'new character!'} Drag or use ← to ${c.noSale?'delete':`sell (45% chance of ${money(price(c))})`}, → to keep.`;
+  msg.textContent=`Card ${i+1} of ${cards.length}, ${owned?`you have ${owned} already`:'new character!'} Drag or use ← to ${c.noSale?'delete':`sell (75% chance of ${money(sellValue(c))})`}, → to keep.`;
   const wrap=document.createElement('div');wrap.className='pop '+c.rarity;wrap.style.setProperty('--glow',c.color);
   const el=cardEl(c,true);wrap.append(el);
   el.setAttribute('aria-label',`${c.name}, ${c.rarity}, ${c.stars} stars`);
@@ -604,7 +620,7 @@ function showSettings(){
    +group('Data','<button id="backup">Save binder backup</button><button id="restore">Load a backup</button><input id="file" type="file" accept=".json,application/json" hidden><button id="reset">Reset settings</button><button id="wipe">Sell my whole binder</button>')
   }<button id="dbBtn">Character database</button></div>`;
   stage.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{const k=i.dataset.k;S[k]=i.type==='checkbox'?i.checked:k==='count'?+i.value:i.value;store('settings',S);applySettings()});
-  $('#wipe').onclick=()=>{if(confirm(`Sell every card in your binder? Each has a 55% chance of being deleted for nothing. Only the newest ${TRASH_MAX} can be reclaimed.`)){bin(...saved);saved=[];store('binder',saved);msg.textContent='Binder sold.'}};
+  $('#wipe').onclick=()=>{if(confirm(`Sell every card in your binder? Each has a 25% chance of being deleted for nothing. Only the newest ${TRASH_MAX} can be reclaimed.`)){bin(...saved);saved=[];store('binder',saved);msg.textContent='Binder sold.'}};
   $('#reset').onclick=()=>{if(confirm('Reset all settings?')){try{localStorage.removeItem('settings')}catch(e){}location.reload()}};
   $('#dbBtn').onclick=showDatabase;
   $('#backup').onclick=()=>{
@@ -646,7 +662,7 @@ function cleanCard(c){
   const t=RARITY.find(x=>x[0]===c?.rarity);
   if(!t||!Number.isInteger(c.id)||!/^https:\/\/[\w.\/-]+$/.test(c.img))return null;
   return {id:c.id,name:String(c.name),img:c.img,show:String(c.show),fav:+c.fav||0,rarity:t[0],color:t[4],
-    muts:MUTATIONS.map(m=>m[0]).filter(m=>c.muts?.includes(m)),stars:Math.min(6,Math.max(1,Math.round(c.stars)||1)),noSale:!!c.noSale};
+    muts:MUTATIONS.map(m=>m[0]).filter(m=>c.muts?.includes(m)),stars:Math.min(6,Math.max(1,Math.round(c.stars)||1)),noSale:!!c.noSale,cond:CONDS[c.cond]?c.cond:2};
 }
 const imageLink=c=>`<a class="imglink" href="${esc(c.img)}" target="_blank" rel="noopener">Open image in new tab</a>`;
 
@@ -785,9 +801,9 @@ function showBinder(start){
     const el=cardEl(c,true);el.onclick=()=>d.close();
     d.append(el);
     const bar=document.createElement('div');bar.className='actions';
-    bar.innerHTML=imageLink(c)+'<button class="del">'+(c.noSale?'Delete (can’t be sold)':'Try to sell for '+money(price(c)))+'</button>';
+    bar.innerHTML=imageLink(c)+'<button class="del">'+(c.noSale?'Delete (can’t be sold)':'Try to sell for '+money(sellValue(c)))+'</button>';
     bar.querySelector('.del').onclick=()=>{
-      if(!confirm(c.noSale?`Delete ${c.name}? It can’t be sold.`:`Try to sell ${c.name} for ${money(price(c))}? There’s a 55% chance it’s deleted for nothing.`))return;
+      if(!confirm(c.noSale?`Delete ${c.name}? It can’t be sold.`:`Try to sell ${c.name} for ${money(sellValue(c))}? There’s a 25% chance it’s deleted for nothing.`))return;
       saved.splice(saved.indexOf(c),1);store('binder',saved);bin(c);d.close();showBinder(at);
     };
     d.append(bar);d.onclick=e=>{if(e.target===d)d.close()};d.onclose=()=>d.remove();
@@ -892,13 +908,16 @@ function showShop(){
 // market
 const SPAN=3e5,MARKUP=1.25;
 const STOCK=[[1,.5],[0,.28],[5,.12],[6,.06],[7,.025],[8,.01],[9,.005]]; // RARITY index, chance
+const SELLERS=['KitsuneCards','MintyMori','HoloHaru','SleeveSensei','TokyoPulls','BinderBen','NekoVault','FoilFox'];
 const mv={q:'',rar:'All Epic+',sort:'Price: low'};
 let market=null,loading=null;
 try{market=JSON.parse(localStorage.getItem('market'))}catch(e){}
 function restock(){
   const slot=Math.floor(Date.now()/SPAN);
   if(market?.slot===slot)return Promise.resolve();
-  return loading||=fetchAny(Array.from({length:12},()=>{let r=Math.random();return RARITY[(STOCK.find(s=>(r-=s[1])<0)||STOCK[0])[0]]}))
+  const batch=()=>fetchAny(Array.from({length:12},()=>{let r=Math.random();return RARITY[(STOCK.find(s=>(r-=s[1])<0)||STOCK[0])[0]]}));
+  return loading||=Promise.all([batch(),batch()])
+    .then(([a,b])=>[...new Map([...a,...b].map(c=>[c.id,grade(c)])).values()])
     .then(cards=>{market={slot,cards:cards.filter(c=>STARS[c.rarity]>=4)};store('market',market)})
     .finally(()=>loading=null);
 }
@@ -915,7 +934,9 @@ function showMarket(){
     const list=(market?.cards||[]).filter(c=>(mv.rar==='All Epic+'||c.rarity===mv.rar)&&`${c.name} ${c.show}`.toLowerCase().includes(q))
       .sort({'Price: low':(a,b)=>price(a)-price(b),'Price: high':(a,b)=>price(b)-price(a),Rarity:(a,b)=>prob(a)-prob(b)}[mv.sort]);
     g.replaceChildren(...list.map(c=>{
-      const box=document.createElement('div'),b=document.createElement('button'),cost=Math.round(price(c)*MARKUP*100)/100;
+      const box=document.createElement('div'),b=document.createElement('button'),cost=Math.round(price(c)*demand(c)*MARKUP*100)/100;
+      const info=document.createElement('small'),pct=Math.round((demand(c)-1)*100);
+      info.textContent=`Seller: ${SELLERS[c.id%SELLERS.length]} · demand ${pct<0?'▼':'▲'} ${Math.abs(pct)}%`;
       box.className='gone-card';b.textContent=c.bought?'Sold out':`Buy for ${money(cost)}`;b.disabled=!!c.bought;
       b.onclick=()=>{
         if(wallet<cost){msg.textContent=`You need ${money(cost-wallet)} more.`;return}
@@ -923,7 +944,7 @@ function showMarket(){
         pay(-cost);saved.push({...c});store('binder',saved);c.bought=true;store('market',market);
         msg.textContent=`${c.name} is in your binder.`;draw();
       };
-      box.append(cardEl(c,true),b);return box;
+      box.append(cardEl(c,true),info,b);return box;
     }));
     if(!list.length&&market?.cards.length)g.textContent='No cards match that filter.';
   };
@@ -945,6 +966,56 @@ function showMarket(){
 $('#marketTab').innerHTML=svgIcon('<path d="M3 9l2-5h14l2 5zM5 9v11h14V9M9 20v-6h6v6"/>');
 $('#shopTab').innerHTML=svgIcon('<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>');
 $('#marketTab').onclick=showMarket;$('#shopTab').onclick=showShop;
+// auto roll
+let auto={min:'',max:'',names:'',rar:[],packs:10};
+try{Object.assign(auto,JSON.parse(localStorage.getItem('auto')))}catch(e){}
+function wanted(c){
+  const v=price(c),text=`${c.name} ${c.show}`.toLowerCase();
+  const names=auto.names.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);
+  return (auto.min===''||v>=+auto.min)&&(auto.max===''||v<=+auto.max)
+    &&(!auto.rar.length||auto.rar.includes(c.rarity))&&(!names.length||names.some(n=>text.includes(n)));
+}
+function showAuto(){
+  const mine=++view;current('autoTab');msg.textContent='';
+  const num=(k,label)=>`<label>${label}<input type="number" min="0" data-a="${k}" value="${esc(auto[k])}"></label>`;
+  stage.innerHTML=`<div class="panel auto"><p>Cards matching everything you set go to your binder. The rest are put up for sale.</p>
+    ${num('min','Lowest value $')}${num('max','Highest value $')}
+    <label>Characters or anime (commas)<input type="text" data-a="names" value="${esc(auto.names)}"></label>
+    <div class="rars">${Object.keys(STARS).map(r=>`<label><input type="checkbox" value="${r}" ${auto.rar.includes(r)?'checked':''}>${r}</label>`).join('')}</div>
+    ${num('packs','Packs to open')}<button id="go">Start auto roll</button></div><p id="tally"></p><div class="grid"></div>`;
+  const go=$('#go'),tally=$('#tally'),g=stage.querySelector('.grid'),panel=stage.querySelector('.panel');
+  let running=false;
+  go.onclick=async()=>{
+    if(running){running=false;go.disabled=true;return}
+    panel.querySelectorAll('[data-a]').forEach(i=>auto[i.dataset.a]=i.value.trim());
+    auto.rar=[...panel.querySelectorAll('.rars input:checked')].map(i=>i.value);
+    store('auto',auto);
+    if(auto.min===''&&auto.max===''&&!auto.rar.length&&!auto.names.replace(/,/g,'').trim()){msg.textContent='Set at least one filter first, or everything gets sold.';return}
+    const total=Math.min(100,Math.max(1,Math.floor(+auto.packs)||1));
+    let n=0,kept=0,sold=0,lost=0,got=0;
+    running=true;go.textContent='Stop';msg.textContent='Rolling…';g.replaceChildren();
+    try{
+      while(running&&n<total&&mine===view){
+        const cards=await fetchPack();
+        if(!running||mine!==view)break;
+        if(!cards.length)throw new Error('No characters came back.');
+        countPack(cards[0]);n++;
+        cards.forEach(c=>{
+          if(wanted(c)){saved.push(c);kept++;stats.kept++;g.prepend(cardEl(c,true));return}
+          stats.trashed++;
+          if(Math.random()<NO_SALE)lost++;else{const v=sellValue(c);sold++;got+=v;pay(v)}
+        });
+        store('binder',saved);store('stats',stats);
+        tally.textContent=`Pack ${n} of ${total}: kept ${kept}, sold ${sold} for ${money(got)}, ${lost} found no buyer.`;
+        if(n<total)await new Promise(r=>setTimeout(r,2500));
+      }
+      if(mine===view)msg.textContent='Auto roll finished.';
+    }catch(e){if(mine===view)msg.textContent=e.message}
+    running=false;go.disabled=false;go.textContent='Start auto roll';
+  };
+}
+$('#autoTab').innerHTML=svgIcon('<path d="M20 11a8 8 0 0 0-14-5L4 8m0-5v5h5M4 13a8 8 0 0 0 14 5l2-2m0 5v-5h-5"/>');
+$('#autoTab').onclick=showAuto;
 pay(shop.owned.reduce((t,k)=>t+(REFUNDS[k]||0),0));
 shop.owned=shop.owned.filter(k=>ITEMS[k]);store('shop',shop);dress();
 $('#openTab').onclick=showPack;$('#binderTab').onclick=showBinder;$('#trashTab').onclick=showTrash;
